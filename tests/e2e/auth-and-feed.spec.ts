@@ -28,18 +28,54 @@ test.describe("Authenticated student flows", () => {
     expect(errors().filter((e) => !/preload|hydration/i.test(e))).toEqual([]);
   });
 
-  test("/feed mixes videos, the streak banner and game cards", async ({
+  test("/feed shows the house championship, shorts and the quiz / challenge / learn cards", async ({
     page,
   }) => {
     await signIn(page, STUDENT_ALEX);
     await page.goto("/feed");
     await expect(page.getByRole("heading", { name: /your feed/i })).toBeVisible();
-    await expect(page.getByText(/day streak|start your streak/i)).toBeVisible();
-    // Best Performer (seeded with Riya's Chopin take).
-    await expect(page.getByText(/best performer/i).first()).toBeVisible();
-    await expect(page.getByText(/guess this song/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /house championship/i })).toBeVisible();
+    await expect(page.getByTestId("house-chip")).toHaveCount(4);
+    await expect(page.getByTestId("medal")).toHaveCount(2);
+    await expect(page.getByText(/student of the year/i)).toBeVisible();
+    await expect(page.getByText(/student of the month/i)).toBeVisible();
+    await expect(page.getByText(/guess the song/i)).toBeVisible();
+    await expect(page.getByText(/are you in\?/i)).toBeVisible();
+    await expect(page.getByTestId("feed-short").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /love it/i }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /^clap/i }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^comments/i }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^share$/i }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /whatsapp/i }).first()).toBeVisible();
+  });
+
+  test("students can comment on a short and delete their own comment", async ({ page }) => {
+    await signIn(page, STUDENT_ALEX);
+    await page.goto("/feed");
+    await page.getByRole("button", { name: /^comments/i }).first().click();
+    const sheet = page.getByRole("dialog", { name: /comments/i });
+    await expect(sheet).toBeVisible();
+    const text = `Great groove ${Date.now()}`;
+    await sheet.getByLabel("Add a comment").fill(text);
+    await sheet.getByRole("button", { name: /post comment/i }).click();
+    const row = sheet.getByTestId("comment").filter({ hasText: text });
+    await expect(row).toBeVisible({ timeout: 10_000 });
+    await row.getByRole("button", { name: /delete comment/i }).click();
+    await expect(row).toHaveCount(0, { timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  });
+
+  test("/houses lists the four houses and the Student of the Year / Month", async ({ page }) => {
+    await signIn(page, STUDENT_ALEX);
+    await page.goto("/feed");
+    await page.getByRole("link", { name: /view all/i }).click();
+    await expect(page).toHaveURL(/\/houses/);
+    await expect(page.getByRole("heading", { name: /house championship/i })).toBeVisible();
+    for (const name of ["Melody", "Rhythm", "Harmony", "Tempo"]) {
+      await expect(page.getByText(name, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByText(/student of the year/i)).toBeVisible();
   });
 
   test("authenticated upload returns a clean 503 with JSON body when storage is off", async ({

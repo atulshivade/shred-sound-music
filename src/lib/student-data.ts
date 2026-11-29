@@ -3,9 +3,11 @@ import { and, desc, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   challenges,
+  performanceComments,
   performanceLikes,
   performanceReactions,
   performances,
+  studentFeedback,
   topPerformers,
   users,
   xpEvents,
@@ -14,7 +16,7 @@ import {
 import { CACHE_TAGS } from "@/lib/queries";
 import {
   badgesFor,
-  computeStreak,
+  buildStudentStats,
   dayKey,
   levelFromXp,
   type StudentStats,
@@ -28,8 +30,6 @@ import { HOMEWORK } from "@/lib/learn-content";
 
 export type ReactionCounts = { CLAP: number; SHRED: number };
 export type ViewerReactions = { liked: boolean; CLAP: boolean; SHRED: boolean };
-
-const GUITARS = new Set(["ACOUSTIC_GUITAR", "ELECTRIC_GUITAR", "BASS_GUITAR"]);
 
 /** Clap / shred totals for every published performance (shared by all viewers). */
 export const getReactionCounts = unstable_cache(
@@ -50,6 +50,19 @@ export const getReactionCounts = unstable_cache(
     return out;
   },
   ["reaction-counts"],
+  { tags: [CACHE_TAGS.performances], revalidate: 60 },
+);
+
+/** Comment totals per performance (shared by all viewers). */
+export const getCommentCounts = unstable_cache(
+  async (): Promise<Record<string, number>> => {
+    const rows = await db
+      .select({ performanceId: performanceComments.performanceId, count: sql<number>`count(*)::int` })
+      .from(performanceComments)
+      .groupBy(performanceComments.performanceId);
+    return Object.fromEntries(rows.map((r) => [r.performanceId, Number(r.count)]));
+  },
+  ["comment-counts"],
   { tags: [CACHE_TAGS.performances], revalidate: 60 },
 );
 
@@ -176,6 +189,7 @@ export async function getStudentDashboard(userId: string) {
       .select({
         sourceKey: xpEvents.sourceKey,
         amount: xpEvents.amount,
+        reason: xpEvents.reason,
         createdAt: xpEvents.createdAt,
       })
       .from(xpEvents)
@@ -184,27 +198,8 @@ export async function getStudentDashboard(userId: string) {
   ]);
 
   const user = userRows[0] ?? null;
-  const published = own.filter((p) => p.status === "PUBLISHED");
   const xp = user?.points ?? 0;
-
-  const activity = [
-    ...own.map((p) => p.submittedAt),
-    ...events.map((e) => e.createdAt),
-  ];
-  const streak = computeStreak(activity);
-
-  const stats: StudentStats = {
-    xp,
-    streak,
-    publishedCount: published.length,
-    songsCount: own.filter((p) => p.status !== "REJECTED").length,
-    challengesCompleted: new Set(published.map((p) => p.challengeId)).size,
-    bestPerformerCount: own.filter((p) => p.isBestPerformer).length,
-    guitarPerformances: published.filter((p) => GUITARS.has(p.instrument)).length,
-    likesReceived: published.reduce((sum, p) => sum + p.likesCount, 0),
-    quizzesCorrect: events.filter((e) => e.sourceKey.startsWith("quiz:") && e.amount > 0).length,
-    practiceSessions: events.filter((e) => e.sourceKey.startsWith("homework:")).length,
-  };
+  const stats: StudentStats = buildStudentStats(xp, own, events);
 
   return {
     user,
@@ -217,6 +212,16 @@ export async function getStudentDashboard(userId: string) {
 }
 
 export type StudentDashboard = Awaited<ReturnType<typeof getStudentDashboard>>;
+
+/** Recent notes the teacher wrote to this student (not tied to a video). */
+export async function getTeacherNotes(userId: string, limit = 5) {
+  return db
+    .select({ id: studentFeedback.id, note: studentFeedback.note, points: studentFeedback.points, createdAt: studentFeedback.createdAt })
+    .from(studentFeedback)
+    .where(eq(studentFeedback.studentId, userId))
+    .orderBy(desc(studentFeedback.createdAt))
+    .limit(limit);
+}
 
 /** Practice sessions logged per homework item, plus whether today is done. */
 export async function getHomeworkProgress(userId: string) {

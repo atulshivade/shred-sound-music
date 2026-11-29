@@ -221,10 +221,28 @@ test.describe("Cached read models are invalidated by their writers", () => {
     expect(source).not.toContain("revalidateTag(");
   });
 
-  test("creating a challenge purges the challenges tag", () => {
-    expect(
-      sourceFor("src/app/(app)/admin/challenges/new/actions.ts"),
-    ).toContain("updateTag(CACHE_TAGS.challenges)");
+  test("teacher challenge and video mutations purge their tags", () => {
+    const source = sourceFor("src/lib/teacher-actions.ts");
+    const scopedTo = (writer: string) => {
+      const body = source.slice(source.indexOf(`export async function ${writer}`));
+      const end = body.indexOf("\nexport async function ");
+      return end === -1 ? body : body.slice(0, end);
+    };
+    for (const writer of [
+      "createChallengeAction",
+      "setChallengeStatusAction",
+      "deleteChallengeAction",
+    ]) {
+      expect(scopedTo(writer), `${writer} must purge the challenges tag`).toContain(
+        "updateTag(CACHE_TAGS.challenges)",
+      );
+    }
+    for (const writer of ["reviewPerformanceAction", "teacherUploadVideoAction"]) {
+      expect(scopedTo(writer), `${writer} must purge the performances tag`).toContain(
+        "updateTag(CACHE_TAGS.performances)",
+      );
+    }
+    expect(source).not.toContain("revalidateTag(");
   });
 
   test("test runs purge the service-notice tag when they raise a notice", () => {

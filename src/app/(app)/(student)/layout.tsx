@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { getActiveChallenges } from "@/lib/queries";
-import { isChallengeOpen } from "@/lib/gamification";
+import { openChallengesFor } from "@/lib/challenge-audience";
 import { ServiceNoticeBanner } from "@/components/service-notice-banner";
 import { BottomNav } from "@/components/student/bottom-nav";
 import { UploadSheetProvider } from "@/components/student/upload-sheet";
@@ -26,9 +26,7 @@ export default async function StudentLayout({
       .where(eq(users.id, user.id))
       .limit(1),
   ]);
-  const open = active
-    .filter((c) => isChallengeOpen(c))
-    .map((c) => ({ id: c.id, title: c.title }));
+  const open = (await openChallengesFor(user, active)).map((c) => ({ id: c.id, title: c.title }));
 
   return (
     <div className="student-app min-h-dvh">

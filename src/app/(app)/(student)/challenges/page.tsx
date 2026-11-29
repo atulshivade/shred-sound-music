@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getActiveChallenges, getPublishedPerformances } from "@/lib/queries";
 import { challengeProgressMap, getStudentDashboard, type ChallengeProgress } from "@/lib/student-data";
-import { difficultyFor, endsInLabel, formatXp, isChallengeOpen } from "@/lib/gamification";
+import { difficultyFor, endsInLabel, formatXp } from "@/lib/gamification";
+import { openChallengesFor } from "@/lib/challenge-audience";
 import { cn } from "@/lib/utils";
 import { PageHeader, Pill } from "@/components/student/page-header";
 import { OpenUploadButton } from "@/components/student/upload-sheet";
@@ -23,7 +24,7 @@ export default async function ChallengesPage() {
     getPublishedPerformances(),
     getStudentDashboard(user.id),
   ]);
-  const open = challenges.filter((c) => isChallengeOpen(c));
+  const open = await openChallengesFor(user, challenges);
   const progress = challengeProgressMap(dashboard.own);
   const joined = new Map<string, number>();
   for (const p of published) joined.set(p.challenge.id, (joined.get(p.challenge.id) ?? 0) + 1);

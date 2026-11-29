@@ -6,6 +6,7 @@ import { challenges, performances, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { getReactionCounts, getViewerReactions } from "@/lib/student-data";
 import { difficultyFor, endsInLabel, isChallengeOpen } from "@/lib/gamification";
+import { canSeeChallenge, getChallengeAudience } from "@/lib/challenge-audience";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/student/page-header";
 import { FeedVideoCard } from "@/components/student/feed-video-card";
@@ -47,11 +48,21 @@ export default async function ChallengeDetailPage({
       .orderBy(desc(performances.isBestPerformer), desc(performances.submittedAt)),
     getReactionCounts(),
   ]);
-  const mine = await getViewerReactions(user.id, subs.map((s) => s.performance.id));
+  const own = subs.filter((s) => s.performance.studentId === user.id);
 
+  // Drafts and challenges aimed at other students stay hidden unless the
+  // student already took part. The teacher-upload SHOWCASE stays viewable
+  // because feed cards link to it.
+  if (user.role !== "ADMIN" && own.length === 0) {
+    if (challenge.status === "DRAFT") notFound();
+    if (challenge.challengeType !== "SHOWCASE" && !canSeeChallenge(challenge, await getChallengeAudience(user.id))) {
+      notFound();
+    }
+  }
+
+  const mine = await getViewerReactions(user.id, subs.map((s) => s.performance.id));
   const closed = !isChallengeOpen(challenge);
   const diff = difficultyFor(challenge.skillLevelTarget);
-  const own = subs.filter((s) => s.performance.studentId === user.id);
   const others = subs.filter((s) => s.performance.studentId !== user.id);
 
   return (

@@ -25,9 +25,56 @@ export const userRoleEnum = pgEnum("user_role", ["ADMIN", "STUDENT"]);
 export const challengeStatusEnum = pgEnum("challenge_status", [
   "DRAFT",
   "ACTIVE",
+  "PAUSED",
   "CLOSED",
   "ARCHIVED",
 ]);
+
+/*
+ * The teacher-portal vocabularies below are stored as text and validated in
+ * `validators.ts`, so adding a house or lesson category later never needs an
+ * enum migration.
+ */
+export const HOUSE_VALUES = ["MELODY", "RHYTHM", "HARMONY", "TEMPO"] as const;
+export type House = (typeof HOUSE_VALUES)[number];
+
+/** SHOWCASE is the hidden challenge that holds teacher-uploaded student videos. */
+export const CHALLENGE_TYPE_VALUES = [
+  "PERFORMANCE",
+  "VIDEO",
+  "RECOGNITION",
+  "AUDIO",
+  "SHOWCASE",
+] as const;
+export type ChallengeType = (typeof CHALLENGE_TYPE_VALUES)[number];
+
+export const CHALLENGE_TARGET_VALUES = ["ALL", "INSTRUMENT", "SELECTED"] as const;
+export type ChallengeTarget = (typeof CHALLENGE_TARGET_VALUES)[number];
+
+export const LESSON_CATEGORY_VALUES = [
+  "PIANO",
+  "GUITAR",
+  "MUSIC_THEORY",
+  "QUIZ",
+  "EXTRA_KNOWLEDGE",
+] as const;
+export type LessonCategory = (typeof LESSON_CATEGORY_VALUES)[number];
+
+export const LESSON_LEVEL_VALUES = [
+  "BEGINNER",
+  "BEGINNER_2",
+  "INTERMEDIATE_1",
+  "INTERMEDIATE_2",
+  "ADVANCED_1",
+  "ADVANCED_2",
+] as const;
+export type LessonLevel = (typeof LESSON_LEVEL_VALUES)[number];
+
+export const SONG_CATEGORY_VALUES = ["KIDS", "BOLLYWOOD", "ENGLISH", "REGIONAL"] as const;
+export type SongCategory = (typeof SONG_CATEGORY_VALUES)[number];
+
+export const LESSON_ACCESS_VALUES = ["FREE", "PAID"] as const;
+export type LessonAccess = (typeof LESSON_ACCESS_VALUES)[number];
 
 export const instrumentEnum = pgEnum("instrument", [
   "ACOUSTIC_GUITAR",
@@ -114,6 +161,7 @@ export const users = pgTable(
     bio: text("bio"),
     // Gamification
     points: integer("points").notNull().default(0),
+    house: text("house").$type<House>(),
     createdAt: timestamp("created_at", { mode: "date" })
       .notNull()
       .default(sql`now()`),
@@ -181,6 +229,16 @@ export const challenges = pgTable(
     // Optional brief constraints — UI uses these as filters / hints.
     instrumentFocus: instrumentEnum("instrument_focus"),
     skillLevelTarget: skillLevelEnum("skill_level_target"),
+    challengeType: text("challenge_type")
+      .$type<ChallengeType>()
+      .notNull()
+      .default("PERFORMANCE"),
+    // Null = open as soon as it is ACTIVE.
+    startsAt: timestamp("starts_at", { mode: "date" }),
+    targetMode: text("target_mode")
+      .$type<ChallengeTarget>()
+      .notNull()
+      .default("ALL"),
     createdById: uuid("created_by_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -195,6 +253,23 @@ export const challenges = pgTable(
     index("challenge_status_idx").on(t.status),
     index("challenge_deadline_idx").on(t.deadline),
     index("challenge_instrument_idx").on(t.instrumentFocus),
+  ],
+);
+
+/** Students a SELECTED-mode challenge is addressed to. */
+export const challengeTargets = pgTable(
+  "challenge_target",
+  {
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.challengeId, t.studentId] }),
+    index("challenge_target_student_idx").on(t.studentId),
   ],
 );
 
@@ -352,6 +427,28 @@ export const performanceReactions = pgTable(
   ],
 );
 
+/** Short public comments on a published performance (first names only in the UI). */
+export const performanceComments = pgTable(
+  "performance_comment",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    performanceId: uuid("performance_id")
+      .notNull()
+      .references(() => performances.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [
+    index("performance_comment_performance_idx").on(t.performanceId, t.createdAt),
+    index("performance_comment_user_idx").on(t.userId, t.createdAt),
+  ],
+);
+
 /**
  * Ledger of XP awards. `sourceKey` identifies what earned the XP (for
  * example `quiz:guess-1:2026-10-04`), and the unique index makes every award
@@ -366,6 +463,8 @@ export const xpEvents = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     sourceKey: text("source_key").notNull(),
     amount: integer("amount").notNull(),
+    // Free-text reason for teacher-awarded points ("Great rhythm today").
+    reason: text("reason"),
     createdAt: timestamp("created_at", { mode: "date" })
       .notNull()
       .default(sql`now()`),
@@ -374,6 +473,81 @@ export const xpEvents = pgTable(
     uniqueIndex("xp_event_user_source_unique").on(t.userId, t.sourceKey),
     index("xp_event_user_idx").on(t.userId),
   ],
+);
+
+/**
+ * General teacher feedback addressed to a student rather than to one video
+ * (per-video notes stay in `feedback`). `points` > 0 is mirrored as an
+ * `xp_event` keyed `feedback:<id>`.
+ */
+export const studentFeedback = pgTable(
+  "student_feedback",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    note: text("note").notNull(),
+    points: integer("points").notNull().default(0),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [
+    index("student_feedback_student_idx").on(t.studentId),
+    index("student_feedback_created_idx").on(t.createdAt),
+  ],
+);
+
+export const homeworkAssignments = pgTable(
+  "homework_assignment",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    title: text("title").notNull(),
+    instructions: text("instructions"),
+    dueAt: timestamp("due_at", { mode: "date" }),
+    completedAt: timestamp("completed_at", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [index("homework_assignment_student_idx").on(t.studentId)],
+);
+
+/** Teacher-uploaded lesson videos for the Learn hub. */
+export const lessons = pgTable(
+  "lesson",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    title: text("title").notNull(),
+    description: text("description"),
+    category: text("category").$type<LessonCategory>().notNull(),
+    level: text("level").$type<LessonLevel>().notNull().default("BEGINNER"),
+    songCategory: text("song_category").$type<SongCategory>(),
+    access: text("access").$type<LessonAccess>().notNull().default("FREE"),
+    videoProvider: videoProviderEnum("video_provider").notNull(),
+    videoUrl: text("video_url").notNull(),
+    videoExternalId: text("video_external_id"),
+    videoDurationSeconds: integer("video_duration_seconds"),
+    thumbnailUrl: text("thumbnail_url"),
+    notesUrl: text("notes_url"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [index("lesson_category_level_idx").on(t.category, t.level)],
 );
 
 /**
@@ -541,6 +715,9 @@ export type NewPerformance = typeof performances.$inferInsert;
 export type Feedback = typeof feedback.$inferSelect;
 export type NewFeedback = typeof feedback.$inferInsert;
 export type TopPerformer = typeof topPerformers.$inferSelect;
+export type Lesson = typeof lessons.$inferSelect;
+export type HomeworkAssignment = typeof homeworkAssignments.$inferSelect;
+export type StudentFeedback = typeof studentFeedback.$inferSelect;
 export type TestRun = typeof testRuns.$inferSelect;
 export type TestCaseResult = typeof testCaseResults.$inferSelect;
 

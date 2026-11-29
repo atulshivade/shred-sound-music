@@ -6,6 +6,8 @@ export const runtime = "nodejs";
 
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB — enough for short videos and images
 const ALLOWED_PREFIXES = ["image/", "video/"];
+// Lesson notes; only teachers publish lessons.
+const TEACHER_ONLY_TYPES = ["application/pdf"];
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -26,7 +28,9 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!ALLOWED_PREFIXES.some((p) => file.type.startsWith(p))) {
+  const isTeacherDoc =
+    TEACHER_ONLY_TYPES.includes(file.type) && session.user.role === "ADMIN";
+  if (!isTeacherDoc && !ALLOWED_PREFIXES.some((p) => file.type.startsWith(p))) {
     return NextResponse.json(
       { error: `Unsupported content-type: ${file.type}` },
       { status: 415 },
@@ -38,7 +42,7 @@ export async function POST(req: Request) {
       file,
       filename: file.name,
       contentType: file.type,
-      scope: "submissions",
+      scope: isTeacherDoc ? "lesson-notes" : "submissions",
     });
 
     return NextResponse.json({

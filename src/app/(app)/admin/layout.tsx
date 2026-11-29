@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { Navbar } from "@/components/navbar";
 import { ServiceNoticeBanner } from "@/components/service-notice-banner";
+import { TeacherTopbar } from "@/components/teacher/teacher-topbar";
+import { TeacherNav } from "@/components/teacher/teacher-nav";
+import { getTeacherNotifications } from "@/lib/teacher-data";
 
 export default async function AdminLayout({
   children,
@@ -13,11 +15,19 @@ export default async function AdminLayout({
   const session = await auth();
   if (!session?.user) redirect("/sign-in?callbackUrl=/admin");
   if (session.user.role !== "ADMIN") redirect("/feed");
+  const notifications = await getTeacherNotifications();
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <Navbar />
+    <div className="teacher-app teacher-bg min-h-dvh">
+      <TeacherTopbar
+        name={session.user.name ?? "Teacher"}
+        email={session.user.email ?? ""}
+        notifications={notifications}
+      />
       <ServiceNoticeBanner role={session.user.role} />
-      <main className="flex-1">{children}</main>
+      <main className="mx-auto w-full max-w-3xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+        {children}
+      </main>
+      <TeacherNav />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type StudentNotification = {
@@ -35,7 +36,8 @@ export function NotificationsBell({ items }: { items: StudentNotification[] }) {
   const root = useRef<HTMLDivElement | null>(null);
   const newest = items[0]?.at ?? "";
   const seen = useSyncExternalStore(subscribeSeen, readSeen, () => null);
-  const unread = seen !== null && newest !== "" && newest > seen;
+  const unreadCount = seen === null ? 0 : items.filter((n) => n.at > seen).length;
+  const unread = unreadCount > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -64,13 +66,18 @@ export function NotificationsBell({ items }: { items: StudentNotification[] }) {
       <button
         type="button"
         onClick={toggle}
-        aria-label={unread ? "Notifications (new)" : "Notifications"}
+        aria-label={unread ? `Notifications (${unreadCount} new)` : "Notifications"}
         aria-expanded={open}
-        className="relative grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-lg hover:bg-white/10"
+        className="relative grid h-10 w-10 place-items-center rounded-full text-violet-300 hover:bg-white/10"
       >
-        <span aria-hidden>🔔</span>
+        <Bell aria-hidden className="h-7 w-7" />
         {unread && (
-          <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-[#0b0b10]" />
+          <span
+            aria-hidden
+            className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black leading-none text-white ring-2 ring-[#110d2b]"
+          >
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
         )}
       </button>
       {open && (

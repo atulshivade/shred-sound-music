@@ -11,22 +11,23 @@ export function PageHeader({
   showLogo?: boolean;
 }) {
   return (
-    <header className="sticky top-0 z-30 bg-[#0b0b10]/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-lg items-center gap-3 px-4">
+    <header className={showLogo ? "sticky top-0 z-30 bg-[#110d2b]/90 backdrop-blur" : "sticky top-0 z-30 bg-[#0b0b10]/90 backdrop-blur"}>
+      <div className="mx-auto flex h-16 max-w-lg items-center gap-3 px-3">
         {showLogo ? (
-          <Link href="/feed" aria-label="Shred Sound Music — home" className="flex shrink-0 items-center gap-1.5">
-            <span aria-hidden className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-lg shadow-md shadow-orange-900/40">
-              ⚡
-            </span>
-            <span className="text-[13px] font-black leading-[1.05] tracking-tight">
-              SHRED
-              <br />
-              SOUND
+          <Link href="/feed" aria-label="Shred Sound Music — home" className="shrink-0">
+            <span
+              aria-hidden
+              className="grid h-11 w-11 place-items-center rounded-full bg-black text-center ring-1 ring-white/30"
+            >
+              <span className="block text-[6.5px] font-black leading-[1.1] tracking-wide">
+                <span className="block text-orange-300">SHRED SOUND</span>
+                <span className="mt-px block rounded-sm bg-white px-1 text-[7px] text-black">MUSIC</span>
+              </span>
             </span>
           </Link>
         ) : null}
         <h1 className={showLogo ? "flex-1 text-center text-lg font-black" : "flex-1 text-2xl font-black"}>
-          {title}
+          {showLogo ? <span className="inline-block border-b-[3px] border-violet-500 pb-1">{title}</span> : title}
         </h1>
         {right ?? (showLogo ? <span className="w-10" /> : null)}
       </div>

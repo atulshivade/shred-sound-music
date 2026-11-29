@@ -66,20 +66,154 @@ export const signUpSchema = z
   });
 export type SignUpInput = z.infer<typeof signUpSchema>;
 
+/* Teacher-portal vocabularies. Mirrors the `*_VALUES` tuples in schema.ts;
+ * repeated here because the schema module cannot be imported client-side. */
+export const HOUSE_OPTIONS = ["MELODY", "RHYTHM", "HARMONY", "TEMPO"] as const;
+export const CHALLENGE_TYPE_OPTIONS = ["PERFORMANCE", "VIDEO", "RECOGNITION", "AUDIO"] as const;
+export const CHALLENGE_TARGET_OPTIONS = ["ALL", "INSTRUMENT", "SELECTED"] as const;
+export const LESSON_CATEGORY_OPTIONS = [
+  "PIANO",
+  "GUITAR",
+  "MUSIC_THEORY",
+  "QUIZ",
+  "EXTRA_KNOWLEDGE",
+] as const;
+export const LESSON_LEVEL_OPTIONS = [
+  "BEGINNER",
+  "BEGINNER_2",
+  "INTERMEDIATE_1",
+  "INTERMEDIATE_2",
+  "ADVANCED_1",
+  "ADVANCED_2",
+] as const;
+export const SONG_CATEGORY_OPTIONS = ["KIDS", "BOLLYWOOD", "ENGLISH", "REGIONAL"] as const;
+
 /* -------------- Challenges -------------- */
 
-export const createChallengeSchema = z.object({
-  title: z.string().min(3, "Title is too short").max(120),
-  description: z.string().min(10, "Add a meaningful brief").max(4000),
-  deadline: z.coerce
-    .date()
-    .refine((d) => d.getTime() > Date.now(), "Deadline must be in the future"),
-  points: z.coerce.number().int().min(1).max(10000).default(100),
-  coverImageUrl: z.string().url().optional().or(z.literal("")),
-  instrumentFocus: z.enum(INSTRUMENT_VALUES).optional(),
-  skillLevelTarget: z.enum(SKILL_LEVEL_VALUES).optional(),
-});
+const uuid = z.string().uuid();
+
+export const createChallengeSchema = z
+  .object({
+    title: z.string().trim().min(3, "Title is too short").max(120),
+    description: z.string().trim().min(10, "Add a meaningful brief").max(4000),
+    // Optional: an open-ended challenge runs for a year.
+    deadline: z.coerce.date().optional(),
+    startsAt: z.coerce.date().optional(),
+    points: z.coerce.number().int().min(1).max(10000).default(100),
+    coverImageUrl: z.string().url().optional().or(z.literal("")),
+    instrumentFocus: z.enum(INSTRUMENT_VALUES).optional(),
+    skillLevelTarget: z.enum(SKILL_LEVEL_VALUES).optional(),
+    challengeType: z.enum(CHALLENGE_TYPE_OPTIONS).default("PERFORMANCE"),
+    targetMode: z.enum(CHALLENGE_TARGET_OPTIONS).default("ALL"),
+    targetStudentIds: z.array(uuid).max(500).default([]),
+    status: z.enum(["ACTIVE", "DRAFT"]).default("ACTIVE"),
+  })
+  .refine((d) => !d.deadline || d.deadline.getTime() > Date.now(), {
+    path: ["deadline"],
+    message: "Deadline must be in the future",
+  })
+  .refine((d) => !d.deadline || !d.startsAt || d.deadline > d.startsAt, {
+    path: ["deadline"],
+    message: "End date must be after the start date",
+  })
+  .refine((d) => d.targetMode !== "INSTRUMENT" || !!d.instrumentFocus, {
+    path: ["instrumentFocus"],
+    message: "Pick the instrument this challenge is for",
+  })
+  .refine((d) => d.targetMode !== "SELECTED" || d.targetStudentIds.length > 0, {
+    path: ["targetStudentIds"],
+    message: "Select at least one student",
+  });
 export type CreateChallengeInput = z.infer<typeof createChallengeSchema>;
+
+export const setChallengeStatusSchema = z.object({
+  challengeId: uuid,
+  status: z.enum(["ACTIVE", "PAUSED", "CLOSED"]),
+});
+
+/* -------------- Teacher: students -------------- */
+
+export const awardPointsSchema = z.object({
+  studentId: uuid,
+  amount: z.coerce.number().int().min(1, "Award at least 1 point").max(1000),
+  reason: z.string().trim().max(200).optional(),
+});
+
+export const studentFeedbackSchema = z.object({
+  studentId: uuid,
+  note: z.string().trim().min(2, "Write some feedback").max(1000),
+  points: z.coerce.number().int().min(0).max(500).default(0),
+});
+
+export const assignHomeworkSchema = z.object({
+  studentId: uuid,
+  title: z.string().trim().min(3, "Give the homework a title").max(120),
+  instructions: z.string().trim().max(1000).optional(),
+  dueAt: z.coerce.date().optional(),
+});
+
+export const homeworkStatusSchema = z.object({
+  homeworkId: uuid,
+  completed: z.boolean(),
+});
+
+export const updateStudentSchema = z.object({
+  studentId: uuid,
+  name: z.string().trim().min(2).max(80),
+  primaryInstrument: z.enum(INSTRUMENT_VALUES).nullable(),
+  skillLevel: z.enum(SKILL_LEVEL_VALUES).nullable(),
+  house: z.enum(HOUSE_OPTIONS).nullable(),
+});
+
+/* -------------- Teacher: videos -------------- */
+
+const videoFields = {
+  videoProvider: z.enum(VIDEO_PROVIDER_VALUES),
+  videoUrl: z.string().min(1, "Video is required"),
+  videoExternalId: z.string().optional().nullable(),
+  videoDurationSeconds: z.number().int().nonnegative().optional().nullable(),
+  thumbnailUrl: z.string().optional().nullable(),
+};
+
+export const reviewPerformanceSchema = z.object({
+  performanceId: uuid,
+  decision: z.enum(["APPROVE", "REJECT"]),
+  title: z.string().trim().min(1, "Add a title").max(60),
+  caption: z.string().trim().max(300).optional(),
+  instrument: z.enum(INSTRUMENT_VALUES),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export const teacherUploadSchema = z.object({
+  studentId: uuid,
+  title: z.string().trim().min(1, "Add a title").max(60),
+  caption: z.string().trim().max(300).optional(),
+  instrument: z.enum(INSTRUMENT_VALUES),
+  consent: z.literal(true, { message: "Confirm you have consent to upload this video" }),
+  ...videoFields,
+});
+
+/* -------------- Teacher: lessons -------------- */
+
+export const createLessonSchema = z.object({
+  title: z.string().trim().min(3, "Add a headline").max(80),
+  description: z.string().trim().max(500).optional(),
+  category: z.enum(LESSON_CATEGORY_OPTIONS),
+  level: z.enum(LESSON_LEVEL_OPTIONS),
+  songCategory: z.enum(SONG_CATEGORY_OPTIONS).optional().nullable(),
+  access: z.enum(["FREE", "PAID"]),
+  // Rendered as a download link for students, so only web or same-site URLs.
+  notesUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((u) => u === "" || /^https?:\/\//i.test(u) || (u.startsWith("/") && !u.startsWith("//")), {
+      message: "Notes must be an http(s) link",
+    })
+    .optional()
+    .nullable(),
+  ...videoFields,
+});
 
 /* -------------- Performances -------------- */
 

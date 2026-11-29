@@ -10,7 +10,7 @@ export default async function AuthLayout({
 }) {
   // Already signed in → no need to see sign-in / sign-up pages.
   const session = await auth();
-  if (session?.user) redirect("/challenges");
+  if (session?.user) redirect(session.user.role === "ADMIN" ? "/admin" : "/challenges");
   return (
     <div className="grid min-h-screen place-items-center bg-background px-4 py-10">
       <div className="w-full max-w-md">

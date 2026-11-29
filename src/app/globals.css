@@ -264,6 +264,73 @@
   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
 }
 
+/* ----------------------------------------------------------------
+ * Teacher portal — deep purple "studio" theme from the teacher
+ * reference screens. Same token trick as `.student-app`, so shadcn
+ * primitives (evaluation studio, Test Agent) inherit it too.
+ * ---------------------------------------------------------------- */
+.teacher-app {
+  --background: #0e0a1f;
+  --foreground: #f4f1ff;
+  --card: #1a1433;
+  --card-foreground: #f4f1ff;
+  --popover: #201a3d;
+  --popover-foreground: #f4f1ff;
+  --primary: #8b5cf6;
+  --primary-foreground: #ffffff;
+  --secondary: #261f45;
+  --secondary-foreground: #ece8ff;
+  --muted: #261f45;
+  --muted-foreground: #a99fd0;
+  --accent: #a855f7;
+  --accent-foreground: #ffffff;
+  --border: #2f2655;
+  --input: #261f45;
+  --ring: #a855f7;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --ink: #0e0a1f;
+  --ink-foreground: #f4f1ff;
+  --ink-muted: #1a1433;
+
+  color-scheme: dark;
+  color: var(--foreground);
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+}
+.teacher-bg {
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, rgb(124 58 237 / 0.45), transparent 70%),
+    radial-gradient(40rem 30rem at 100% 30%, rgb(192 38 211 / 0.12), transparent 70%),
+    #0e0a1f;
+  background-attachment: fixed;
+}
+/* Frosted purple card used by every teacher section. */
+.t-card {
+  border: 1px solid rgb(167 139 250 / 0.16);
+  background: linear-gradient(180deg, rgb(45 32 92 / 0.72), rgb(26 20 51 / 0.82));
+  border-radius: 1.25rem;
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.7);
+}
+.t-tile {
+  border: 1px solid rgb(167 139 250 / 0.14);
+  background: rgb(255 255 255 / 0.05);
+  border-radius: 1rem;
+}
+.t-field {
+  width: 100%;
+  border-radius: 0.875rem;
+  border: 1px solid rgb(167 139 250 / 0.22);
+  background: rgb(14 10 31 / 0.6);
+  padding: 0.7rem 0.9rem;
+  font-size: 0.875rem;
+  color: #fff;
+  outline: none;
+}
+.t-field::placeholder { color: rgb(169 159 208 / 0.75); }
+.t-field:focus { border-color: #a855f7; box-shadow: 0 0 0 3px rgb(168 85 247 / 0.25); }
+.grad-cta { background-image: linear-gradient(90deg, #7c3aed 0%, #c026d3 55%, #f97316 100%); }
+.grad-teacher-hero { background-image: linear-gradient(135deg, #6d28d9 0%, #7e22ce 45%, #a21caf 100%); }
+
 /* Vivid card fills from the reference design. */
 .grad-violet { background-image: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 55%, #4f46e5 100%); }
 .grad-sunset { background-image: linear-gradient(135deg, #ff4d6d 0%, #ff7a3d 60%, #ff9f43 100%); }

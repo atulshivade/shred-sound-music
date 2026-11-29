@@ -11,10 +11,11 @@ import {
   challenges,
   users,
   performanceReactions,
-  xpEvents,
   type ReactionKind,
 } from "@/db/schema";
-import { XP_REWARDS } from "@/lib/gamification";
+import { XP_REWARDS, isChallengeOpen } from "@/lib/gamification";
+import { awardXp } from "@/lib/xp";
+import { canSeeChallenge, getChallengeAudience } from "@/lib/challenge-audience";
 import { findHomework, findQuiz } from "@/lib/learn-content";
 import { auth, requireAdmin } from "@/lib/auth";
 import {
@@ -192,26 +193,6 @@ export async function toggleReactionAction(
 
 /* --------------------------- XP: practice & quizzes --------------------------- */
 
-/**
- * Record an XP event once per `sourceKey`. Returns false when the event was
- * already recorded, so repeated clicks can never award XP twice.
- */
-async function awardXp(userId: string, sourceKey: string, amount: number) {
-  const inserted = await db
-    .insert(xpEvents)
-    .values({ userId, sourceKey, amount })
-    .onConflictDoNothing()
-    .returning({ id: xpEvents.id });
-  if (inserted.length === 0) return false;
-  if (amount > 0) {
-    await db
-      .update(users)
-      .set({ points: sql`${users.points} + ${amount}` })
-      .where(eq(users.id, userId));
-  }
-  return true;
-}
-
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -295,11 +276,17 @@ export async function createPerformanceAction(
       .limit(1);
 
     if (!challenge) return { ok: false, error: "Challenge not found" };
-    if (challenge.status !== "ACTIVE") {
-      return { ok: false, error: "Challenge is not accepting submissions" };
-    }
     if (new Date(challenge.deadline).getTime() <= Date.now()) {
       return { ok: false, error: "Deadline has passed" };
+    }
+    if (!isChallengeOpen(challenge)) {
+      return { ok: false, error: "Challenge is not accepting submissions" };
+    }
+    if (
+      session.user.role !== "ADMIN" &&
+      !canSeeChallenge(challenge, await getChallengeAudience(session.user.id))
+    ) {
+      return { ok: false, error: "This challenge is not assigned to you" };
     }
 
     await db.insert(performances).values({

@@ -219,8 +219,17 @@ XP, levels, streaks and badges are derived in `src/lib/gamification.ts` from
 real activity (`xp_event`, `performance_reaction`, approved performances).
 
 ### Teacher (admin) only
-- `/admin` — studio dashboard
-- `/admin/challenges/new` — create challenge with instrument focus + skill target
+- `/admin` — teacher dashboard: house championship, Student of the Month/Year,
+  stats, approval queue with the Review Student Video dialog, Upload Student Video
+- `/admin/students` — roster with search/filters, progress overview, feedback history
+- `/admin/students/[id]` — student profile: quick actions (homework, feedback,
+  points, details), activity / progress / submissions / rewards tabs, milestones
+- `/admin/levels` — six-level "Level Up Your Music Journey" ladder (`?student=` for one student)
+- `/admin/challenges` — active / past challenges with pause, resume, end, delete;
+  Create Challenge dialog (type, points, difficulty, start/end dates, target
+  all / instrument / selected students, save as draft) and challenge ideas
+- `/admin/learn` — lesson library by category, level and song category; Upload New Lesson
+- `/admin/insights` — progress overview (3/6 months), houses, leaderboard, feedback history
 - `/admin/evaluate` — evaluation studio with per-card actions
 - `/admin/health` — Test Agent with one-click diagnostics, full-suite dispatch,
   persisted case results and failure notices
@@ -434,11 +443,11 @@ The suite covers:
 - **Navigation** — clicking a challenge card on `/challenges` lands on the
   detail page with all four banded sections; navbar wordmark routes back
   to `/`; teacher navbar exposes the **Studio** link, students do not.
-- **Teacher / admin** — dashboard stats render, `/admin/evaluate` exposes
-  Verify / Crown Best / Add feedback, the date-time picker has a visible
-  trigger and closes immediately on date selection, the create-challenge
-  form actually creates a challenge and redirects, and an invalid
-  submission shows an inline error rather than a 500 page.
+- **Teacher / admin** — dashboard, bottom nav, student profile + Add Points,
+  levels, create / pause / resume / delete challenge, selected-student
+  targeting hidden from other students, learn library, insights;
+  `/admin/evaluate` exposes Verify / Crown Best / Add feedback; an invalid
+  challenge shows a validation message rather than a 500 page.
 - **API health** — `/api/auth/session` returns JSON for anon,
   `/api/admin/dbinit` refuses requests without a valid secret,
   `/api/upload/video` refuses anonymous uploads, `/api/upload/capabilities`

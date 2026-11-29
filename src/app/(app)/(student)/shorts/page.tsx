@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getPublishedPerformances } from "@/lib/queries";
-import { getReactionCounts, getViewerReactions } from "@/lib/student-data";
+import { getCommentCounts, getReactionCounts, getViewerReactions } from "@/lib/student-data";
 import type { Instrument } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/student/page-header";
@@ -28,7 +28,11 @@ export default async function ShortsPage({
 }) {
   const [{ user }, { c, v }] = await Promise.all([requireUser(), searchParams]);
   const category = CATEGORIES.find((x) => x.id === c) ?? CATEGORIES[0];
-  const [published, counts] = await Promise.all([getPublishedPerformances(), getReactionCounts()]);
+  const [published, counts, commentCounts] = await Promise.all([
+    getPublishedPerformances(),
+    getReactionCounts(),
+    getCommentCounts(),
+  ]);
 
   let clips = published.filter((r) => category.match(r.performance.instrument, r.performance.isBestPerformer));
   // A shared link opens on that clip first.
@@ -105,6 +109,7 @@ export default async function ShortsPage({
                       shred: counts[p.id]?.SHRED ?? 0,
                       shredded: mine[p.id]?.SHRED ?? false,
                     }}
+                    commentCount={commentCounts[p.id] ?? 0}
                     shareUrl={`/shorts?v=${p.id}`}
                     shareText={`Watch ${who} shred on Shred Sound Music! ${emoji}`}
                   />

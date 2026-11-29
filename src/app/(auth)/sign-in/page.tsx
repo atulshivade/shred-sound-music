@@ -29,7 +29,7 @@ export default async function SignInPage({
       await signIn("credentials", {
         email: formData.get("email"),
         password: formData.get("password"),
-        redirectTo: callbackUrl ?? "/challenges",
+        redirectTo: callbackUrl ?? "/start",
       });
     } catch (err) {
       if (err instanceof AuthError) {

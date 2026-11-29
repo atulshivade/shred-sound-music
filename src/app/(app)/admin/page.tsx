@@ -1,321 +1,220 @@
 import Link from "next/link";
-import Image from "next/image";
-import { count, eq, desc, sql } from "drizzle-orm";
+import { ChevronRight, Crown, Heart } from "lucide-react";
+import { requireAdmin } from "@/lib/auth";
 import {
-  PlusCircle,
-  ClipboardList,
-  Users,
-  Crown,
-  Inbox,
-  ArrowRight,
-  Music2,
-  PlayCircle,
-  Film,
-} from "lucide-react";
-import { db } from "@/db";
-import { challenges, performances, users } from "@/db/schema";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { formatDate, formatInstrument } from "@/lib/utils";
+  getHouseStandings,
+  getLeaders,
+  getPendingReviews,
+  getRecentPublished,
+  getSchoolSummary,
+  getStudentOptions,
+  loadSchool,
+} from "@/lib/teacher-data";
+import { HOUSES } from "@/lib/journey";
+import { firstName } from "@/components/student/visuals";
+import { StudentAvatar } from "@/components/student/avatar";
+import { PageTitle } from "@/components/teacher/teacher-topbar";
+import { SectionHeader, StatTile, StatusPill } from "@/components/teacher/ui";
+import { ReviewQueue } from "@/components/teacher/review-queue";
+import { UploadStudentVideoButton } from "@/components/teacher/upload-student-video";
+import { compactNumber, instrumentName } from "@/components/teacher/format";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminDashboardPage() {
-  // The six headline counters used to be six separate queries. Filtered
-  // aggregates fold them into one round trip per table, which on a managed
-  // Postgres is most of this page's response time.
-  const [
-    [challengeStats],
-    [performanceStats],
-    [studentStats],
-    recentChallenges,
-    recentSubmissions,
-  ] = await Promise.all([
-    db
-      .select({
-        total: count(),
-        active: sql<number>`count(*) FILTER (WHERE ${challenges.status} = 'ACTIVE')`.mapWith(
-          Number,
-        ),
-      })
-      .from(challenges),
-    db
-      .select({
-        total: count(),
-        verified: sql<number>`count(*) FILTER (WHERE ${performances.isVerified})`.mapWith(
-          Number,
-        ),
-        best: sql<number>`count(*) FILTER (WHERE ${performances.isBestPerformer})`.mapWith(
-          Number,
-        ),
-      })
-      .from(performances),
-    db
-      .select({ total: count() })
-      .from(users)
-      .where(eq(users.role, "STUDENT")),
-    db.select().from(challenges).orderBy(desc(challenges.createdAt)).limit(5),
-    // Recent student submissions — joined with student + challenge so the
-    // dashboard surfaces uploaded videos directly (instead of forcing the
-    // teacher to navigate to /admin/evaluate to confirm a submission landed).
-    db
-      .select({
-        id: performances.id,
-        title: performances.title,
-        thumbnailUrl: performances.thumbnailUrl,
-        videoProvider: performances.videoProvider,
-        instrument: performances.instrument,
-        status: performances.status,
-        isVerified: performances.isVerified,
-        isBestPerformer: performances.isBestPerformer,
-        submittedAt: performances.submittedAt,
-        student: { id: users.id, name: users.name, image: users.image },
-        challenge: { id: challenges.id, title: challenges.title },
-      })
-      .from(performances)
-      .innerJoin(users, eq(performances.studentId, users.id))
-      .innerJoin(challenges, eq(performances.challengeId, challenges.id))
-      .orderBy(desc(performances.submittedAt))
-      .limit(8),
+const QUICK_LINKS = [
+  { href: "/admin/challenges?create=1", emoji: "🏆", label: "Create Challenge" },
+  { href: "/admin/learn?upload=1", emoji: "🎓", label: "Upload Lesson" },
+  { href: "/admin/students", emoji: "👥", label: "My Students" },
+  { href: "/admin/levels", emoji: "🚀", label: "Levels & Rewards" },
+];
+
+export default async function TeacherHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ review?: string }>;
+}) {
+  const [session, { review }] = await Promise.all([requireAdmin(), searchParams]);
+  const [summary, houses, leaders, pending, recent, students, { roster }] = await Promise.all([
+    getSchoolSummary(),
+    getHouseStandings(),
+    getLeaders(),
+    getPendingReviews(),
+    getRecentPublished(6),
+    getStudentOptions(),
+    loadSchool(),
   ]);
+  const attention = roster.filter((s) => s.status === "NEEDS_ATTENTION").slice(0, 4);
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Teacher dashboard</h1>
-          <p className="text-muted-foreground">
-            Post music challenges, watch performances, leave timestamped
-            feedback, and crown Best Performers.
+    <div className="space-y-6">
+      <PageTitle
+        title="Teacher Dashboard"
+        subtitle={`Welcome back, ${firstName(session.user.name)}! 🎶`}
+        right={<UploadStudentVideoButton students={students} />}
+      />
+
+      <section className="t-card p-4">
+        <SectionHeader icon="🏆" title="House Championship" href="/admin/insights" />
+        <div className="flex items-stretch gap-3">
+          <ul className="grid flex-1 grid-cols-4 gap-2">
+            {houses.standings.map((h) => {
+              const meta = HOUSES[h.house];
+              return (
+                <li key={h.house} className="flex flex-col items-center gap-1 text-center">
+                  <span className="rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-black">{h.pct}%</span>
+                  <span className={`grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br ${meta.ring} p-[3px] shadow-lg`}>
+                    <span className="grid h-full w-full place-items-center rounded-full bg-[#1a1433] text-2xl">
+                      {meta.emoji}
+                    </span>
+                  </span>
+                  <span className="text-xs font-black">{meta.name}</span>
+                  <span className="text-[10px] text-violet-200/60">{compactNumber(h.points)} pts</span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden w-px bg-violet-400/20 sm:block" />
+          <div className="hidden grid-cols-2 gap-2 sm:grid">
+            <Leader emoji="🏆" title={`Student of the Year ${leaders.yearLabel}`} leader={leaders.year} />
+            <Leader emoji="📅" title={`Student of the Month ${leaders.monthLabel}`} leader={leaders.month} />
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:hidden">
+          <Leader emoji="🏆" title={`Student of the Year ${leaders.yearLabel}`} leader={leaders.year} />
+          <Leader emoji="📅" title={`Student of the Month ${leaders.monthLabel}`} leader={leaders.month} />
+        </div>
+        {houses.unassigned > 0 && (
+          <p className="mt-3 text-xs text-violet-200/70">
+            {houses.unassigned} student{houses.unassigned === 1 ? " has" : "s have"} no house yet —{" "}
+            <Link href="/admin/insights#houses" className="font-bold text-fuchsia-300">
+              assign houses
+            </Link>
+            .
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link href="/admin/evaluate">
-              <Inbox className="h-4 w-4" /> Evaluate
-            </Link>
-          </Button>
-          <Button asChild>
-            <Link href="/admin/challenges/new">
-              <PlusCircle className="h-4 w-4" /> New challenge
-            </Link>
-          </Button>
-        </div>
-      </header>
+        )}
+      </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          icon={<ClipboardList className="h-5 w-5" />}
-          label="Total challenges"
-          value={challengeStats?.total ?? 0}
-          hint={`${challengeStats?.active ?? 0} active`}
-        />
-        <StatCard
-          icon={<Music2 className="h-5 w-5" />}
-          label="Performances"
-          value={performanceStats?.total ?? 0}
-          hint={`${performanceStats?.verified ?? 0} verified`}
-        />
-        <StatCard
-          icon={<Users className="h-5 w-5" />}
-          label="Students"
-          value={studentStats?.total ?? 0}
-          hint="Active musicians"
-        />
-        <StatCard
-          icon={<Crown className="h-5 w-5" />}
-          label="Best Performers"
-          value={performanceStats?.best ?? 0}
-          hint="Crowned this season"
-        />
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatTile icon="👥" value={summary.totalStudents} label="Total Students" />
+        <StatTile icon="⭐" value={summary.topPerformers} label="Top Performers" />
+        <StatTile icon="🪙" value={compactNumber(summary.totalPoints)} label="Total Points" />
+        <StatTile icon="🎬" value={summary.totalPerformances} label="Performances" />
+      </section>
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {QUICK_LINKS.map((q) => (
+          <Link
+            key={q.href}
+            href={q.href}
+            className="t-tile flex flex-col items-center gap-1.5 px-3 py-4 text-center text-sm font-black transition-colors hover:border-fuchsia-400/50 hover:bg-white/10"
+          >
+            <span aria-hidden className="text-3xl">{q.emoji}</span>
+            {q.label}
+          </Link>
+        ))}
       </section>
 
       <section>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Recent challenges</CardTitle>
-              <CardDescription>The five most recently created challenges.</CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/challenges">
-                View all <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {recentChallenges.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No challenges yet — create your first one.
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {recentChallenges.map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex items-center justify-between py-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{c.title}</div>
-                      <div className="text-xs text-muted-foreground">
-                        Created {formatDate(c.createdAt)}
-                      </div>
-                    </div>
-                    <Badge
-                      variant={
-                        c.status === "ACTIVE"
-                          ? "success"
-                          : c.status === "DRAFT"
-                          ? "secondary"
-                          : "outline"
-                      }
-                    >
-                      {c.status.toLowerCase()}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <SectionHeader
+          icon="🎬"
+          title={`Waiting for Approval (${pending.length})`}
+          href="/admin/evaluate"
+          linkLabel="Review studio"
+        />
+        <ReviewQueue
+          deepLinked={review ?? null}
+          items={pending.map((p) => ({ ...p, submittedAt: p.submittedAt.toISOString() }))}
+        />
       </section>
 
+      {attention.length > 0 && (
+        <section>
+          <SectionHeader icon="💛" title="Needs Attention" href="/admin/students?filter=attention" />
+          <ul className="t-card divide-y divide-white/5">
+            {attention.map((s) => (
+              <li key={s.id}>
+                <Link href={`/admin/students/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-white/5">
+                  <StudentAvatar id={s.id} name={s.name} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-black">{s.name}</span>
+                    <span className="block text-xs text-violet-200/70">
+                      {instrumentName(s.instrument)} · no practice in the last 2 weeks
+                    </span>
+                  </span>
+                  <StatusPill status={s.status} />
+                  <ChevronRight className="h-4 w-4 text-violet-300/60" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Film className="h-5 w-5 text-primary" /> Recent student submissions
-              </CardTitle>
-              <CardDescription>
-                The eight most recent performances posted by students. Click any
-                card to open the evaluation studio.
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/admin/evaluate">
-                Evaluate all <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {recentSubmissions.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No student submissions yet — uploads will appear here as soon as
-                a student posts a performance.
-              </p>
-            ) : (
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {recentSubmissions.map((p) => (
-                  <li key={p.id}>
-                    <Link
-                      href="/admin/evaluate"
-                      className="group block overflow-hidden rounded-xl border border-border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md"
-                      data-testid="admin-recent-submission"
-                    >
-                      <div className="relative aspect-video bg-muted">
-                        {p.thumbnailUrl ? (
-                          <Image
-                            src={p.thumbnailUrl}
-                            alt={p.title ?? "Performance thumbnail"}
-                            fill
-                            unoptimized
-                            sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
-                            className="object-cover transition group-hover:scale-[1.02]"
-                          />
-                        ) : (
-                          <div className="grid h-full w-full place-items-center text-muted-foreground">
-                            <Music2 className="h-8 w-8" />
-                          </div>
-                        )}
-                        <span className="absolute right-2 top-2">
-                          <Badge
-                            variant={
-                              p.status === "PUBLISHED"
-                                ? "success"
-                                : p.status === "PENDING"
-                                ? "secondary"
-                                : "destructive"
-                            }
-                            className="text-[10px] uppercase"
-                          >
-                            {p.status.toLowerCase()}
-                          </Badge>
-                        </span>
-                        <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-medium shadow-sm">
-                          <PlayCircle className="h-3 w-3" />
-                          {p.videoProvider.toLowerCase()}
-                        </span>
-                      </div>
-                      <div className="space-y-1.5 p-3">
-                        <div className="truncate text-sm font-medium">
-                          {p.title ?? "Untitled performance"}
-                        </div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {p.student.name ?? "Anonymous"} ·{" "}
-                          {formatInstrument(p.instrument)}
-                        </div>
-                        <div className="truncate text-xs uppercase tracking-wide text-primary">
-                          {p.challenge.title}
-                        </div>
-                        <div className="flex items-center gap-1.5 pt-0.5 text-[10px] text-muted-foreground">
-                          <span>{formatDate(p.submittedAt)}</span>
-                          {p.isVerified && (
-                            <Badge variant="outline" className="px-1 py-0 text-[9px]">
-                              verified
-                            </Badge>
-                          )}
-                          {p.isBestPerformer && (
-                            <Badge variant="success" className="gap-0.5 px-1 py-0 text-[9px]">
-                              <Crown className="h-2.5 w-2.5" /> best
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <SectionHeader icon="✨" title="Recently Published" href="/feed" linkLabel="Open feed" />
+        {recent.length === 0 ? (
+          <p className="t-card px-5 py-6 text-center text-sm text-violet-200/70">
+            Approved videos show up here.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {recent.map((p) => (
+              <li key={p.id}>
+                <Link href={`/admin/students/${p.studentId}?tab=submissions`} className="t-card block overflow-hidden">
+                  <span className="relative block aspect-video bg-black/40">
+                    {p.thumbnailUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote thumbnail hosts vary per provider
+                      <img src={p.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    ) : (
+                      <span aria-hidden className="absolute inset-0 grid place-items-center text-3xl">🎵</span>
+                    )}
+                    {p.isBestPerformer && (
+                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-amber-950">
+                        <Crown className="h-3 w-3" /> Best
+                      </span>
+                    )}
+                  </span>
+                  <span className="block p-2.5">
+                    <span className="block truncate text-sm font-black">{p.title ?? "Performance"}</span>
+                    <span className="flex items-center justify-between text-xs text-violet-200/70">
+                      <span className="truncate">{p.studentName}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Heart className="h-3 w-3" /> {p.likesCount}
+                      </span>
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
 }
 
-function StatCard({
-  icon,
-  label,
-  value,
-  hint,
+function Leader({
+  emoji,
+  title,
+  leader,
 }: {
-  icon: React.ReactNode;
-  label: string;
-  value: number | string;
-  hint?: string;
+  emoji: string;
+  title: string;
+  leader: { student: { id: string; name: string }; points: number } | null;
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-4 p-5">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-          {icon}
-        </div>
-        <div>
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            {label}
-          </div>
-          <div className="text-2xl font-semibold">{value}</div>
-          {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col items-center gap-1 text-center">
+      <span className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-orange-500 text-2xl shadow-lg shadow-amber-900/40">
+        {emoji}
+      </span>
+      <span className="text-[10px] font-black leading-tight text-amber-100">{title}</span>
+      {leader ? (
+        <Link href={`/admin/students/${leader.student.id}`} className="text-xs font-black text-white hover:underline">
+          {firstName(leader.student.name)} · {compactNumber(leader.points)}
+        </Link>
+      ) : (
+        <span className="text-[10px] text-violet-200/60">Not yet awarded</span>
+      )}
+    </div>
   );
 }

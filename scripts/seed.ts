@@ -7,11 +7,18 @@
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, dbKind } from "../src/db";
 import { applyMigrations } from "../src/db/migrate";
-import { users, challenges, performances } from "../src/db/schema";
-import type { Instrument, SkillLevel } from "../src/db/schema";
+import {
+  users,
+  challenges,
+  performances,
+  lessons,
+  homeworkAssignments,
+  studentFeedback,
+} from "../src/db/schema";
+import type { House, Instrument, SkillLevel } from "../src/db/schema";
 
 const DEMO_PASSWORD = "Password123";
 
@@ -144,11 +151,148 @@ async function main() {
     ]);
   }
 
+  await seedTeacherPortal(teacher.id, { alex: alex.id, riya: riya.id });
+
   console.log("\nDone.");
   console.log(`Login as teacher  → admin@portal.dev / ${DEMO_PASSWORD}`);
   console.log(`Login as student  → alex@portal.dev  / ${DEMO_PASSWORD}`);
   console.log(`Login as student  → riya@portal.dev  / ${DEMO_PASSWORD}`);
   process.exit(0);
+}
+
+/** Demo rows for the teacher portal; each block is skipped once it has data. */
+async function seedTeacherPortal(teacherId: string, ids: { alex: string; riya: string }) {
+  console.log("→ Seeding teacher-portal demo data…");
+  const diya = await upsertUser({
+    name: "Diya Sharma",
+    email: "diya@portal.dev",
+    role: "STUDENT",
+    primaryInstrument: "PIANO",
+    skillLevel: "BEGINNER",
+  });
+  const arjun = await upsertUser({
+    name: "Arjun Mehta",
+    email: "arjun@portal.dev",
+    role: "STUDENT",
+    primaryInstrument: "KEYBOARD",
+    skillLevel: "BEGINNER",
+  });
+
+  const houses: [string, House][] = [
+    [ids.alex, "RHYTHM"],
+    [ids.riya, "MELODY"],
+    [diya.id, "HARMONY"],
+    [arjun.id, "TEMPO"],
+  ];
+  for (const [id, house] of houses) {
+    await db.update(users).set({ house }).where(and(eq(users.id, id), isNull(users.house)));
+  }
+
+  const [pending] = await db
+    .select({ id: performances.id })
+    .from(performances)
+    .where(eq(performances.status, "PENDING"))
+    .limit(1);
+  const [open] = await db
+    .select({ id: challenges.id })
+    .from(challenges)
+    .where(and(eq(challenges.status, "ACTIVE"), eq(challenges.challengeType, "PERFORMANCE")))
+    .limit(1);
+  if (!pending && open) {
+    await db.insert(performances).values({
+      challengeId: open.id,
+      studentId: diya.id,
+      title: "Für Elise — first section",
+      caption: "My first full run-through!",
+      instrument: "PIANO",
+      skillLevel: "BEGINNER",
+      videoProvider: "EMBED",
+      videoUrl: "https://player.vimeo.com/video/76979871",
+      status: "PENDING",
+    });
+  }
+
+  const [anyLesson] = await db.select({ id: lessons.id }).from(lessons).limit(1);
+  if (!anyLesson) {
+    await db.insert(lessons).values([
+      {
+        title: "Twinkle Twinkle Little Star",
+        description: "A beautiful and easy song to start your piano journey.",
+        category: "PIANO",
+        level: "BEGINNER",
+        songCategory: "KIDS",
+        access: "FREE",
+        videoProvider: "EMBED",
+        videoUrl: "https://www.youtube.com/embed/yCjJyiqpAuU",
+        videoDurationSeconds: 120,
+        createdById: teacherId,
+      },
+      {
+        title: "Happy Birthday",
+        description: "Play it for the next birthday party!",
+        category: "PIANO",
+        level: "BEGINNER",
+        songCategory: "ENGLISH",
+        access: "FREE",
+        videoProvider: "EMBED",
+        videoUrl: "https://www.youtube.com/embed/90w2RegGf9w",
+        videoDurationSeconds: 180,
+        createdById: teacherId,
+      },
+      {
+        title: "Notes & Scales Made Easy",
+        description: "Understand the C major scale and how notes are named.",
+        category: "MUSIC_THEORY",
+        level: "BEGINNER",
+        access: "FREE",
+        videoProvider: "EMBED",
+        videoUrl: "https://www.youtube.com/embed/rgaTLrZGlk0",
+        videoDurationSeconds: 300,
+        createdById: teacherId,
+      },
+      {
+        title: "First Chords: G, C and D",
+        description: "Three chords that unlock hundreds of songs.",
+        category: "GUITAR",
+        level: "BEGINNER_2",
+        songCategory: "ENGLISH",
+        access: "PAID",
+        videoProvider: "EMBED",
+        videoUrl: "https://www.youtube.com/embed/BBz-Jyr23M4",
+        videoDurationSeconds: 420,
+        createdById: teacherId,
+      },
+    ]);
+  }
+
+  const [anyHomework] = await db.select({ id: homeworkAssignments.id }).from(homeworkAssignments).limit(1);
+  if (!anyHomework) {
+    await db.insert(homeworkAssignments).values([
+      {
+        studentId: diya.id,
+        teacherId,
+        title: "Minuet in G — right hand, bars 1–8",
+        instructions: "Practise slowly at 60 BPM, then record one clean take.",
+        dueAt: new Date(Date.now() + 5 * 86_400_000),
+      },
+      {
+        studentId: ids.alex,
+        teacherId,
+        title: "Alternate picking drill — 5 minutes a day",
+        dueAt: new Date(Date.now() + 7 * 86_400_000),
+      },
+    ]);
+  }
+
+  const [anyNote] = await db.select({ id: studentFeedback.id }).from(studentFeedback).limit(1);
+  if (!anyNote) {
+    await db.insert(studentFeedback).values({
+      studentId: ids.riya,
+      teacherId,
+      note: "Excellent performance, Riya! Keep practising the right hand fingering.",
+      points: 10,
+    });
+  }
 }
 
 main().catch((err) => {
