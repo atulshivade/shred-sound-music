@@ -14,7 +14,10 @@ export default async function AppShellLayout({
 }) {
   const session = await auth();
   if (!session?.user) {
-    redirect("/sign-in?callbackUrl=/feed");
+    // /start sends teachers to /admin and students to /challenges once they are
+    // signed in. Hard-coding /feed here sent teachers who followed an admin link
+    // to the student app after logging in.
+    redirect("/sign-in?callbackUrl=/start");
   }
   return <>{children}</>;
 }

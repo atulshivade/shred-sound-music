@@ -112,6 +112,26 @@ test.describe("Public pages (no auth)", () => {
     expect(page.url()).toMatch(/\/sign-in/);
   });
 
+  test("a teacher who opens an admin link signed out lands on /admin after signing in", async ({ page }) => {
+    await page.goto("/admin/students");
+    await expect(page).toHaveURL(/\/sign-in/);
+    await page.getByLabel(/email/i).fill("admin@portal.dev");
+    await page.getByLabel(/password/i).fill("Password123");
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.waitForURL(/\/admin/, { timeout: 30_000 });
+    expect(page.url()).not.toMatch(/\/feed/);
+  });
+
+  test("a student who opens an app link signed out lands in the student app after signing in", async ({ page }) => {
+    await page.goto("/feed");
+    await expect(page).toHaveURL(/\/sign-in/);
+    await page.getByLabel(/email/i).fill("alex@portal.dev");
+    await page.getByLabel(/password/i).fill("Password123");
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.waitForURL(/\/(challenges|feed)/, { timeout: 30_000 });
+    expect(page.url()).not.toMatch(/\/admin/);
+  });
+
   test("light theme is in effect (cream bg + dark text)", async ({ page }) => {
     // The redesigned theme is light cream — bg lightness should be high
     // and the foreground should be dark. A missing-stylesheet regression
