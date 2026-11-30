@@ -68,7 +68,7 @@ export function NotificationsBell({ items }: { items: StudentNotification[] }) {
         onClick={toggle}
         aria-label={unread ? `Notifications (${unreadCount} new)` : "Notifications"}
         aria-expanded={open}
-        className="relative grid h-10 w-10 place-items-center rounded-full text-violet-300 hover:bg-white/10"
+        className="relative grid h-10 w-10 place-items-center rounded-full text-amber-100/90 hover:bg-white/10"
       >
         <Bell aria-hidden className="h-7 w-7" />
         {unread && (

@@ -7,7 +7,7 @@
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, dbKind } from "../src/db";
 import { applyMigrations } from "../src/db/migrate";
 import {
@@ -292,6 +292,132 @@ async function seedTeacherPortal(teacherId: string, ids: { alex: string; riya: s
       note: "Excellent performance, Riya! Keep practising the right hand fingering.",
       points: 10,
     });
+  }
+
+  // Home-feed demo content: the newest lesson and challenge feed the Learn and
+  // Challenge cards, so add them after everything else.
+  const guitarChords = "How to Play Chords on Guitar";
+  const [haveChords] = await db.select({ id: lessons.id }).from(lessons).where(eq(lessons.title, guitarChords)).limit(1);
+  if (!haveChords) {
+    await db.insert(lessons).values({
+      title: guitarChords,
+      description: "A step by step guide to your first open chords.",
+      category: "GUITAR",
+      level: "BEGINNER",
+      access: "FREE",
+      videoProvider: "EMBED",
+      videoUrl: "https://www.youtube.com/embed/BBz-Jyr23M4",
+      videoDurationSeconds: 600,
+      createdById: teacherId,
+    });
+  }
+
+  // Learn library demo: enough songs to page through and every category filled.
+  // Dated well before the guitar lesson above so the home feed still features that one.
+  const V = {
+    twinkle: "https://www.youtube.com/embed/yCjJyiqpAuU",
+    birthday: "https://www.youtube.com/embed/90w2RegGf9w",
+    theory: "https://www.youtube.com/embed/rgaTLrZGlk0",
+    chords: "https://www.youtube.com/embed/BBz-Jyr23M4",
+  };
+  type Demo = {
+    title: string;
+    description?: string;
+    category: "PIANO" | "GUITAR" | "MUSIC_THEORY" | "QUIZ" | "EXTRA_KNOWLEDGE";
+    level?: "BEGINNER" | "BEGINNER_2";
+    song?: "KIDS" | "BOLLYWOOD" | "ENGLISH" | "REGIONAL";
+    access: "FREE" | "PAID";
+    url: string;
+    seconds: number;
+    thumb?: string;
+  };
+  const demoLibrary: Demo[] = [
+    { title: "Twinkle Twinkle Little Star", thumb: "/learn/twinkle.jpg", category: "PIANO", song: "KIDS", access: "FREE", url: V.twinkle, seconds: 120 },
+    { title: "Happy Birthday", thumb: "/learn/birthday.jpg", category: "PIANO", song: "ENGLISH", access: "FREE", url: V.birthday, seconds: 180 },
+    { title: "Let It Be", thumb: "/learn/letitbe.jpg", description: "Play the famous chords of this Beatles classic.", category: "PIANO", song: "ENGLISH", access: "PAID", url: V.twinkle, seconds: 240 },
+    { title: "Bach's Minuet", thumb: "/learn/bach.jpg", description: "A gentle classical piece for growing hands.", category: "PIANO", song: "ENGLISH", access: "PAID", url: V.birthday, seconds: 300 },
+    { title: "Ae Mere Watan Ke Logon", thumb: "/learn/aemere.jpg", description: "A beloved patriotic melody, one hand at a time.", category: "PIANO", song: "BOLLYWOOD", access: "FREE", url: V.twinkle, seconds: 240 },
+    { title: "Jingle Bells", category: "PIANO", song: "KIDS", access: "FREE", url: V.birthday, seconds: 150 },
+    { title: "Row Row Row Your Boat", category: "PIANO", song: "KIDS", access: "FREE", url: V.twinkle, seconds: 130 },
+    { title: "Vande Mataram", category: "PIANO", song: "REGIONAL", access: "FREE", url: V.birthday, seconds: 210 },
+    { title: "Notes & Scales Made Easy", thumb: "/learn/theory-featured.jpg", category: "MUSIC_THEORY", access: "FREE", url: V.theory, seconds: 300 },
+    { title: "Time Signatures", thumb: "/learn/theory-time.jpg", description: "Why music counts in 3s and 4s.", category: "MUSIC_THEORY", access: "PAID", url: V.theory, seconds: 360 },
+    { title: "Intervals", thumb: "/learn/theory-intervals.jpg", description: "Hear and name the distance between two notes.", category: "MUSIC_THEORY", access: "PAID", url: V.theory, seconds: 300 },
+    { title: "First Chords: G, C and D", description: "Three chords that unlock hundreds of songs.", category: "GUITAR", level: "BEGINNER_2", song: "ENGLISH", access: "PAID", url: V.chords, seconds: 420 },
+    { title: "Music Basics Quiz", thumb: "/learn/quiz-trophy.jpg", description: "Ten quick questions on notes, beats and scales.", category: "QUIZ", access: "FREE", url: V.theory, seconds: 240 },
+    { title: "Interesting Facts About Great Composers", thumb: "/learn/extra-mozart.jpg", description: "Surprising stories behind the music.", category: "EXTRA_KNOWLEDGE", access: "FREE", url: V.theory, seconds: 180 },
+  ];
+  const libraryBase = Date.now() - 20 * 86_400_000;
+  for (const [i, d] of demoLibrary.entries()) {
+    const createdAt = new Date(libraryBase + i * 60_000);
+    const [have] = await db.select({ id: lessons.id }).from(lessons).where(eq(lessons.title, d.title)).limit(1);
+    if (have) {
+      await db.update(lessons).set({ createdAt, thumbnailUrl: d.thumb ?? null }).where(eq(lessons.id, have.id));
+    } else {
+      await db.insert(lessons).values({
+        title: d.title,
+        description: d.description ?? null,
+        category: d.category,
+        level: d.level ?? "BEGINNER",
+        songCategory: d.song ?? null,
+        access: d.access,
+        videoProvider: "EMBED",
+        videoUrl: d.url,
+        videoDurationSeconds: d.seconds,
+        thumbnailUrl: d.thumb ?? null,
+        createdById: teacherId,
+        createdAt,
+      });
+    }
+  }
+
+  const thirtyDays = "30 Days Music Practice Challenge";
+  const [haveThirty] = await db.select({ id: challenges.id }).from(challenges).where(eq(challenges.title, thirtyDays)).limit(1);
+  if (!haveThirty) {
+    await db.insert(challenges).values({
+      title: thirtyDays,
+      description: "Practise your instrument for at least 10 minutes every day for 30 days, then share your progress.",
+      deadline: new Date(Date.now() + 30 * 86_400_000),
+      startsAt: new Date(),
+      points: 300,
+      createdById: teacherId,
+      status: "ACTIVE",
+    });
+  }
+
+  // Home-feed demo ages ("Shorts • 12h ago", "Challenge • 1d ago", "Learn • 2d ago").
+  await db.update(challenges).set({ createdAt: new Date(Date.now() - 86_400_000) }).where(eq(challenges.title, thirtyDays));
+  await db.update(lessons).set({ createdAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(lessons.title, guitarChords));
+  for (const c of await db.select({ id: challenges.id, title: challenges.title, at: challenges.createdAt }).from(challenges)) {
+    // Keep the 30-day challenge the newest one, as in the design.
+    if (c.title !== thirtyDays && c.at.getTime() > Date.now() - 2 * 86_400_000) {
+      await db.update(challenges).set({ createdAt: new Date(Date.now() - 4 * 86_400_000) }).where(eq(challenges.id, c.id));
+    }
+  }
+  await db
+    .update(performances)
+    .set({ submittedAt: new Date(Date.now() - 12 * 3_600_000) })
+    .where(eq(performances.title, "First take — opening riff"));
+  await db
+    .update(performances)
+    .set({ submittedAt: new Date(Date.now() - 30 * 3_600_000) })
+    .where(eq(performances.title, "Chopin — slow tempo"));
+
+  // House Championship demo standings (100 / 77 / 73 / 72 %) — only on a fresh database.
+  const standings: [string, number][] = [
+    [ids.riya, 1000], // Melody
+    [ids.alex, 770], // Rhythm
+    [diya.id, 730], // Harmony
+    [arjun.id, 720], // Tempo
+  ];
+  const current = await db
+    .select({ points: users.points })
+    .from(users)
+    .where(inArray(users.id, standings.map(([id]) => id)));
+  if (current.filter((u) => u.points >= 500).length <= 1) {
+    for (const [id, points] of standings) {
+      await db.update(users).set({ points }).where(eq(users.id, id));
+    }
   }
 }
 

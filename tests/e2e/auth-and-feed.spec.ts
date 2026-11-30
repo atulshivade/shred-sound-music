@@ -37,8 +37,8 @@ test.describe("Authenticated student flows", () => {
     await expect(page.getByRole("heading", { name: /house championship/i })).toBeVisible();
     await expect(page.getByTestId("house-chip")).toHaveCount(4);
     await expect(page.getByTestId("medal")).toHaveCount(2);
-    await expect(page.getByText(/student of the year/i)).toBeVisible();
-    await expect(page.getByText(/student of the month/i)).toBeVisible();
+    await expect(page.getByTestId("medal").first()).toContainText(/of the year/i);
+    await expect(page.getByTestId("medal").nth(1)).toContainText(/of the month/i);
     await expect(page.getByText(/guess the song/i)).toBeVisible();
     await expect(page.getByText(/are you in\?/i)).toBeVisible();
     await expect(page.getByTestId("feed-short").first()).toBeVisible();
@@ -116,7 +116,7 @@ test.describe("Authenticated student flows", () => {
     page,
   }) => {
     await signIn(page, STUDENT_ALEX);
-    await page.goto("/feed");
+    await page.goto("/challenges");
     const sheet = await openUploadSheet(page);
 
     // Either the file picker (uploads on) or the link field (uploads off).
@@ -168,7 +168,7 @@ test.describe("Authenticated student flows", () => {
 
   test("Learn: logging practice awards XP once per day", async ({ page }) => {
     await signIn(page, STUDENT_ALEX);
-    await page.goto("/learn");
+    await page.goto("/learn?tab=homework");
     await expect(page.getByRole("heading", { name: /my homework/i })).toBeVisible();
     const first = page.getByRole("button", { name: /mark done|done today/i }).first();
     if (await first.isEnabled()) {
@@ -176,6 +176,40 @@ test.describe("Authenticated student flows", () => {
       await expect(page.getByText(/practice logged|already logged/i).first()).toBeVisible({ timeout: 10_000 });
     }
     await expect(page.getByRole("button", { name: /done today/i }).first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("Learn: levels, song categories, song list, lesson player and tabs", async ({ page }) => {
+    await signIn(page, STUDENT_ALEX);
+    await page.goto("/learn");
+    await expect(page.getByRole("heading", { name: /choose your level/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /song categories/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^piano$/i })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: /^beginner\b.*free$/i }).first().click();
+    await expect(page).toHaveURL(/\/learn\/list\?.*level=BEGINNER/);
+    await expect(page.getByRole("heading", { name: /piano - beginner level/i })).toBeVisible();
+    await expect(page.getByTestId("learn-song").first()).toBeVisible();
+    await page.getByRole("link", { name: /play twinkle twinkle/i }).click();
+    await expect(page.getByRole("heading", { name: /lesson player/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /play video/i })).toBeVisible();
+    await page.getByRole("tab", { name: "Tips" }).click();
+    await expect(page.getByText(/curved fingers/i)).toBeVisible();
+    await page.getByTestId("next-up").click();
+    await expect(page.getByRole("heading", { name: /lesson player/i })).toBeVisible();
+  });
+
+  test("Learn: premium lessons are locked and the other categories render", async ({ page }) => {
+    await signIn(page, STUDENT_ALEX);
+    await page.goto("/learn/list?category=PIANO&level=BEGINNER");
+    await page.getByRole("link", { name: /play let it be/i }).click();
+    await expect(page.getByTestId("lesson-locked")).toBeVisible();
+    for (const [category, heading] of [
+      ["MUSIC_THEORY", /understand music/i],
+      ["QUIZ", /test your knowledge/i],
+      ["EXTRA_KNOWLEDGE", /fun facts/i],
+    ] as const) {
+      await page.goto(`/learn?category=${category}`);
+      await expect(page.getByText(heading)).toBeVisible();
+    }
   });
 
   test("Learn: the daily quiz can be answered once", async ({ page }) => {

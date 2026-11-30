@@ -71,8 +71,8 @@ export function VideoTile({
         aria-label="Play video"
         className="group absolute inset-0 grid place-items-center"
       >
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-white/25 shadow-xl ring-2 ring-white/40 backdrop-blur transition-transform group-hover:scale-110">
-          <span className="ml-1 h-0 w-0 border-y-[12px] border-l-[20px] border-y-transparent border-l-white" />
+        <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-black/45 shadow-xl ring-[1.5px] ring-white/70 backdrop-blur transition-transform group-hover:scale-110">
+          <span className="ml-1 h-0 w-0 border-y-[9px] border-l-[15px] border-y-transparent border-l-white" />
         </span>
       </button>
       {overlay && <div className="pointer-events-none absolute inset-0">{overlay}</div>}

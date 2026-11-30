@@ -96,7 +96,7 @@ export default async function FeedPage() {
   return (
     <>
       <PageHeader showLogo title="🎵 Your Feed" right={<NotificationsBell items={notifications} />} />
-      <div className="space-y-2.5 bg-gradient-to-b from-[#110d2b] via-[#0d0b1c] to-transparent px-3 pb-2 pt-2.5">
+      <div style={{ containerType: "inline-size" }} className="flex flex-col gap-[9px] bg-gradient-to-b from-[#0c0a1c] to-transparent px-2.5 pb-2 pt-1.5">
         <HouseBanner board={board} />
         {videos.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-white/10 px-6 py-8 text-center text-sm text-zinc-400">
@@ -105,7 +105,7 @@ export default async function FeedPage() {
         ) : (
           card(videos[0])
         )}
-        <QuizPromo reward={XP_REWARDS.quizCorrect} ago="Today" played={quizPlayed != null} />
+        <QuizPromo reward={XP_REWARDS.quizCorrect} ago="1d ago" played={quizPlayed != null} />
         {challenge && (
           <ChallengePromo
             challengeId={challenge.id}

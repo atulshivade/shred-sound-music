@@ -26,7 +26,7 @@ export function FeedShortCard({
   commentCount: number;
 }) {
   const who = firstName(student.name);
-  const emoji = instrumentEmoji(p.instrument);
+  const emoji = instrumentEmoji(p.instrument); // fallback art + share text
   const tag = instrumentShort(p.instrument).toLowerCase().replace(/[^a-z0-9]/g, "");
   return (
     <article className="animate-pop-in relative overflow-hidden rounded-2xl border border-white/10 bg-[#17171f]" data-testid="feed-short">
@@ -36,20 +36,22 @@ export function FeedShortCard({
         poster={p.thumbnailUrl}
         gradient={gradientFor(p.id)}
         emoji={emoji}
-        className="aspect-[4/3]"
+        className="aspect-[452/271]"
         overlay={
           <>
-            <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-xl bg-black/55 py-1 pl-1 pr-2.5 text-xs font-bold text-white backdrop-blur">
-              <span aria-hidden className="grid h-6 w-6 place-items-center rounded-lg bg-white/15">
+            <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-xl bg-black/50 py-1 pl-1 pr-3 text-[11.5px] font-bold text-white backdrop-blur">
+              <span aria-hidden className="grid h-[22px] w-[22px] place-items-center rounded-md bg-white text-zinc-900">
                 <Clapperboard className="h-3.5 w-3.5" />
               </span>
-              Shorts · {timeAgo(p.submittedAt)}
+              Shorts • {timeAgo(p.submittedAt)}
             </span>
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3.5 pr-16 pt-16 text-white">
-              <p className="line-clamp-2 text-[17px] font-bold leading-tight">
-                {p.title ?? `Watch ${who} play ${challengeTitle}`} {emoji}
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3 pr-16 pt-14 text-white">
+              <p className="line-clamp-2 text-[15px] font-bold leading-tight">
+                {p.title ?? `Watch ${who} play ${challengeTitle}`} ❤️
               </p>
-              <p className="mt-0.5 text-xs font-semibold text-white/85">#shredsound #{tag}</p>
+              <p className="mt-0.5 text-[11.5px] font-medium text-white/90">
+                #shredsound #{tag} #cover
+              </p>
             </div>
           </>
         }

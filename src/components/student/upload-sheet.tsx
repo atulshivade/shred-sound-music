@@ -10,7 +10,7 @@ import {
   useState,
   useTransition,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { createPerformanceAction } from "@/lib/actions";
@@ -81,18 +81,23 @@ export function UploadSheetProvider({
 }) {
   const [openWith, setOpenWith] = useState<OpenOptions | null>(null);
   const open = useCallback((o?: OpenOptions) => setOpenWith(o ?? {}), []);
+  // The Home feed is a clean mix of cards with no floating button; uploading
+  // from there goes through the challenge card's "Join Now".
+  const showFab = usePathname() !== "/feed";
 
   return (
     <UploadSheetContext.Provider value={{ open }}>
       {children}
-      <button
-        type="button"
-        onClick={() => open()}
-        aria-label="Upload your shred"
-        className="grad-fab fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-40 grid h-14 w-14 -translate-x-1/2 place-items-center rounded-full text-2xl text-white shadow-[0_8px_24px_-4px_rgba(255,77,90,0.6)] ring-4 ring-[#0b0b10] transition-transform hover:scale-105 active:scale-95"
-      >
-        <span aria-hidden>＋</span>
-      </button>
+      {showFab && (
+        <button
+          type="button"
+          onClick={() => open()}
+          aria-label="Upload your shred"
+          className="grad-fab fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-40 grid h-14 w-14 -translate-x-1/2 place-items-center rounded-full text-2xl text-white shadow-[0_8px_24px_-4px_rgba(255,77,90,0.6)] ring-4 ring-[#0b0b10] transition-transform hover:scale-105 active:scale-95"
+        >
+          <span aria-hidden>＋</span>
+        </button>
+      )}
       {openWith && (
         <UploadSheet
           key={JSON.stringify(openWith)}

@@ -144,7 +144,7 @@ export function ReactionRail({
   const { state, toggle, bounce, clearBounce } = useReactions(performanceId, initial);
   if (variant === "feed") {
     return (
-      <div className="pointer-events-auto flex flex-col items-center gap-2.5 rounded-full bg-black/45 px-2 py-2.5 backdrop-blur-md">
+      <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-full bg-black/45 px-2 py-2 backdrop-blur-md">
         <button
           type="button"
           aria-pressed={state.liked}
